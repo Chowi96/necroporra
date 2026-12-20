@@ -85,12 +85,18 @@ function age(p){return p.death_year&&p.birth_year?Number(p.death_year)-Number(p.
 function predictionExpired(p,year=new Date(Date.now()+serverOffset).getFullYear()){return !p.death_year&&year>Number(p.year)+(p.complementary?5:3)}
 function scoreTable(rows){return `<table><thead><tr><th>JUGADOR</th><th>CANDIDATO</th><th>AÑO</th><th>RESULTADO</th><th>EDAD</th><th>PUNTOS</th></tr></thead><tbody>${rows.map(p=>`<tr><td>${esc(p.owner)}</td><td><b>${esc(p.name)}</b>${p.complementary?'<div class="mono">COMPLEMENTARIO</div>':''}</td><td>${p.year}</td><td>${p.death_year?`<span class="pill dead">FALLECIDO ${p.death_year}</span>`:predictionExpired(p)?`<span class="pill">SE LIBRÓ DE LA PARCA</span>`:`<span class="pill live">SIGUE EN JUEGO</span>`}<div style="margin-top:7px"><button class="btn ghost" style="padding:5px 8px;font-size:10px" onclick="updateDeath('${esc(p.id)}')">Registrar fallecimiento</button></div></td><td>${age(p)??'—'}${age(p)!==null?' años':''}</td><td><b>${fmt(score(p))}</b></td></tr>`).join('')}</tbody></table>`}
 function points(owner,rows=picks){return rows.filter(p=>p.owner===owner).reduce((a,p)=>a+score(p),0)}
+function activeSeasonYear(){
+ const s=seasonState||getLocalSeason(),now=Date.now()+serverOffset;
+ const bothSubmitted=Boolean(s.bothSubmitted||(s.submitted?.Joel&&s.submitted?.Roger));
+ const deadline=Number(s.closeAt||0);
+ return Number(s.targetYear||getLocalSeason().targetYear)-(bothSubmitted||(deadline&&now>=deadline)?0:1);
+}
 function renderHome(){
  const j=points('Joel'),r=points('Roger'),max=Math.max(j,r,1),dead=picks.filter(p=>p.death_year);
  $('scoreboard').innerHTML=[['Joel',j],['Roger',r]].map(([n,v])=>`<div class="player"><div class="name">${n.toUpperCase()}</div><div class="points">${fmt(v)}</div><div class="sub">PUNTOS HISTÓRICOS</div><div class="bar"><i style="width:${v/max*100}%"></i></div></div>`).join('');
  $('totalPicks').textContent=picks.length;$('totalDeaths').textContent=dead.length;
- const target=seasonState?.targetYear||getLocalSeason().targetYear;$('heroYear').textContent=target;$('footerYear').textContent=new Date().getFullYear();
- $('heroStatus').textContent=seasonState?.open?'PRONÓSTICOS ABIERTOS':'PRONÓSTICOS CERRADOS';
+ const target=activeSeasonYear();$('heroYear').textContent=target;$('footerYear').textContent=new Date().getFullYear();
+ $('heroStatus').textContent='TEMPORADA ACTIVA';
  const yearRows=picks.filter(p=>p.year===target);
  $('seasonSummary').innerHTML=yearRows.length?scoreTable(yearRows):`<p class="muted" style="font-size:13px;line-height:1.6">Todavía no hay pronósticos presentados para ${target}. Los candidatos aparecerán aquí en cuanto Joel o Roger confirmen su lista.</p>`;
  $('playerStatus').innerHTML=['Joel','Roger'].map(n=>`<div class="playerstate"><b>${n}</b>${seasonState?.submitted?.[n]?'<span class="pill live">PRESENTADO</span>':'<span class="pill wait">PENDIENTE</span>'}</div>`).join('');
